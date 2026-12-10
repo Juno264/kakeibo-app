@@ -123,16 +123,22 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .fs input{width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;outline:none;padding:2px 0}
 .fs input::placeholder{color:var(--sub);opacity:.7}
 .fs input[type=date]{text-align:left;-webkit-appearance:none;appearance:none;min-height:26px}
-.kp{position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:3;background:var(--sheet);border-radius:24px 24px 0 0;padding:8px max(16px,env(safe-area-inset-left)) 12px max(16px,env(safe-area-inset-right))}
-.kp .h{width:32px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 4px}
+.kp{position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:3;background:var(--sheet);border-radius:24px 24px 0 0;padding:10px max(16px,env(safe-area-inset-left)) 12px max(16px,env(safe-area-inset-right))}
 .kp .g{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;max-width:560px;margin:0 auto}
-.kp .g button{height:50px;border:0;border-radius:25px;background:none;color:var(--ink);font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.kp .g button{height:clamp(40px,5.4dvh,50px);border:0;border-radius:25px;background:none;color:var(--ink);font-size:26px;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .kp .g button:active{background:var(--chip)}
 .kp .g button.s{font-size:20px}
 .big{display:block;width:100%;max-width:560px;margin:6px auto 0;height:52px;border:0;border-radius:26px;background:var(--navy);color:var(--on);font-size:16px;font-weight:600;cursor:pointer}
 .big:disabled{opacity:.5}
 .after{padding:14px 20px}
-body.kpon{padding-bottom:calc(68px + 300px + env(safe-area-inset-bottom))}
+body.lock{position:fixed;inset:0;overflow:hidden;padding-bottom:0}
+.chips.sub{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-20px;padding-right:20px}
+.chips.sub::-webkit-scrollbar{display:none}
+.chips.sub button{flex:none}
+.amtv{font-size:40px}
+.fs{padding:10px 20px}
+.in-main .chips button{padding:5px 12px}
+.kp .big{height:48px;border-radius:24px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:var(--card);padding:9px 16px;border-radius:9px;font-size:14px;z-index:9;white-space:nowrap}
 </style>
 </head>
@@ -244,7 +250,7 @@ const labelOf = r => r.g === "income" ? "収入・" + (r.cat || "その他") : l
 // ---- 画面 ----
 function render() {
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.v === st.view));
-  if (st.view !== "input") { const kp = $("#kp"); if (kp) kp.hidden = true; document.body.classList.remove("kpon"); }
+  if (st.view !== "input") { const kp = $("#kp"); if (kp) kp.hidden = true; document.body.classList.remove("lock"); }
   if (!st.data) return;
   ({ input: vInput, cal: vCal, graph: vGraph, set: vSet })[st.view]();
 }
@@ -256,7 +262,7 @@ function vInput() {
   const top = f.kind === "in"
     ? g.c.map(c => `<button data-c="${esc(c)}" class="${c === f.cat ? "on" : ""}">${esc(c)}</button>`).join("")
     : OUT.map(k => `<button data-g="${k}" class="${k === f.g ? "on" : ""}">${esc(gOf(k).n)}</button>`).join("");
-  const sub = f.kind === "out" && g.c.length ? `<div class="chips">${g.c.map(c => `<button data-c="${esc(c)}" class="${c === f.cat ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : "";
+  const sub = f.kind === "out" && g.c.length ? `<div class="chips sub">${g.c.map(c => `<button data-c="${esc(c)}" class="${c === f.cat ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : "";
   $("#main").innerHTML = `<div class="in-main">
     <div class="fs${f.step === "amt" ? " act" : ""}" id="sAmt"><small>金額</small><div class="amtv${f.amt ? "" : " ph"}" id="amtv">${f.amt ? esc(yen(Number(f.amt))) : "¥0"}</div></div>
     <div class="fs" id="ncats" style="cursor:default"><small>種目</small><div class="chips">${top}</div>${sub}</div>
@@ -264,8 +270,10 @@ function vInput() {
     <label class="fs"><small>日付</small><input id="ndate" type="date" value="${esc(f.date)}"></label>
     <div class="after"><div class="err" id="nerr" style="margin:0 0 8px"></div>${f.step === "memo" ? `<button class="big" id="save">保存</button>` : ""}</div></div>`;
   let kp = $("#kp"); if (!kp) { kp = document.createElement("div"); kp.id = "kp"; kp.className = "kp"; document.body.appendChild(kp); }
-  kp.hidden = f.step !== "amt"; document.body.classList.toggle("kpon", f.step === "amt");
-  kp.innerHTML = `<div class="h"></div><div class="g">${["1","2","3","4","5","6","7","8","9","000","0","del"].map(k => `<button data-key="${k}" class="${k === "000" ? "s" : ""}" aria-label="${k === "del" ? "1文字消す" : k}">${k === "del" ? BACK : k}</button>`).join("")}</div><button class="big" id="next">次へ（名目を入力）</button>`;
+  kp.hidden = f.step !== "amt"; document.body.classList.add("lock");
+  kp.innerHTML = `<div class="g">${["1","2","3","4","5","6","7","8","9","000","0","del"].map(k => `<button data-key="${k}" class="${k === "000" ? "s" : ""}" aria-label="${k === "del" ? "1文字消す" : k}">${k === "del" ? BACK : k}</button>`).join("")}</div><button class="big" id="next">次へ（名目を入力）</button>`;
+  const fit = () => { const m = document.querySelector(".in-main"); if (!m) return; const lim = (kp.hidden ? $("#nav") : kp).getBoundingClientRect().top; m.style.maxHeight = Math.max(120, lim - m.getBoundingClientRect().top) + "px"; m.style.overflowY = "auto"; };
+  fit(); window.onresize = () => { if (st.view === "input") fit(); };
   const keepText = () => { f.memo = $("#nmemo").value; f.date = $("#ndate").value || f.date; };
   const showAmt = () => { const v = $("#amtv"); v.textContent = f.amt ? yen(Number(f.amt)) : "¥0"; v.classList.toggle("ph", !f.amt); };
   kp.onclick = e => {
@@ -281,7 +289,7 @@ function vInput() {
     const m = $("#nmemo"); m.focus(); m.setSelectionRange(m.value.length, m.value.length);
   };
   $("#sAmt").onclick = () => { keepText(); f.step = "amt"; document.activeElement && document.activeElement.blur(); vInput(); };
-  $("#nmemo").onfocus = () => { if (f.step !== "memo") { if (!f.amt) return; f.step = "memo"; kp.hidden = true; document.body.classList.remove("kpon"); $("#sAmt").classList.remove("act"); $("#nmemo").closest(".fs").classList.add("act"); const a = document.querySelector(".after"); if (!$("#save")) { a.insertAdjacentHTML("beforeend", `<button class="big" id="save">保存</button>`); $("#save").onclick = save; } } };
+  $("#nmemo").onfocus = () => { if (f.step !== "memo") { if (!f.amt) return; f.step = "memo"; kp.hidden = true; fit(); $("#sAmt").classList.remove("act"); $("#nmemo").closest(".fs").classList.add("act"); const a = document.querySelector(".after"); if (!$("#save")) { a.insertAdjacentHTML("beforeend", `<button class="big" id="save">保存</button>`); $("#save").onclick = save; } } };
   $("#nmemo").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
   $("#ncats").onclick = e => {
     const b = e.target.closest("button"); if (!b) return; keepText();
@@ -443,7 +451,7 @@ $("#nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) goView
 // 左右のスワイプで下のタブを移動（左へ払うと次、右へ払うと前）
 let sw = null;
 document.addEventListener("touchstart", e => {
-  if (e.touches.length !== 1 || $("#layer").innerHTML || e.target.closest("input")) { sw = null; return; }
+  if (e.touches.length !== 1 || $("#layer").innerHTML || e.target.closest("input, .chips.sub")) { sw = null; return; }
   const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, at: Date.now() };
 }, { passive: true });
 document.addEventListener("touchend", e => {
