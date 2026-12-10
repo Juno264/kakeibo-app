@@ -14,7 +14,8 @@
 :root{color-scheme:dark;--bg:#1c2947;--card:#26375f;--ink:#eaf0fa;--sub:#9dafcf;--line:#34466b;--navy:#eaf0fa;--on:#1f2d4d;--chip:#2f4270;--sheet:#22325a;--out:#ff9c8a;--in:#8fb4ef;--yel:#e8c25a;--grn:#82cf92;--track:#34466b;--warn:#ff9c8a;--navh:calc(68px + env(safe-area-inset-bottom))}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;touch-action:manipulation}
-*{touch-action:manipulation}
+*{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .cal,.amtv{touch-action:pan-y}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;position:fixed;inset:0;overflow:hidden;display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
@@ -158,7 +159,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.5"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.6"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
