@@ -70,7 +70,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:var(-
 .tri b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* カレンダー */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
-.cal .d.press{background:var(--line)}
+.cal .d{transition:background .45s ease-out}
+.cal .d.hold,.cal .d.press{background:var(--line)}
 .cal .h{font-size:11px;color:var(--sub);text-align:center;padding:6px 0 4px}
 .cal .h:nth-child(6){color:var(--in)}
 .cal .h:nth-child(7){color:var(--out)}
@@ -132,7 +133,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.2"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "1.3"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -336,11 +337,16 @@ function vCal() {
   const cal = $("#cal");
   cal.onpointerdown = e => {
     const b = e.target.closest("[data-d]"); if (!b) return;
-    lp = { b, x: e.clientX, y: e.clientY, fired: false };
-    lp.t = setTimeout(() => { if (!lp) return; lp.fired = true; b.classList.add("press"); setTimeout(() => recordOn(b.dataset.d), 120); }, 500);
+    lp = { b, x: e.clientX, y: e.clientY, fired: false }; b.classList.add("hold");
+    lp.t = setTimeout(() => {
+      if (!lp) return; lp.fired = true; b.classList.add("press");
+      // 押した日から入力画面へ、ゆっくり切り替える
+      const m = $("#main"); m.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.98)" }], { duration: 170, easing: "ease-in", fill: "forwards" })
+        .onfinish = () => recordOn(b.dataset.d);
+    }, 500);
   };
-  cal.onpointermove = e => { if (lp && !lp.fired && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; } };
-  cal.onpointerup = cal.onpointercancel = cal.onpointerleave = () => { if (lp && !lp.fired) { clearTimeout(lp.t); lp = null; } };
+  cal.onpointermove = e => { if (lp && !lp.fired && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp.b.classList.remove("hold"); lp = null; } };
+  cal.onpointerup = cal.onpointercancel = cal.onpointerleave = () => { if (lp && !lp.fired) { clearTimeout(lp.t); lp.b.classList.remove("hold"); lp = null; } };
   cal.oncontextmenu = e => e.preventDefault();
   cal.onclick = e => {
     if (lp && lp.fired) { lp = null; return; }
@@ -352,6 +358,10 @@ function vCal() {
 function recordOn(ds) {
   const nf = blank("out"); nf.date = ds; nf.from = "cal"; nf.step = "amt"; st.form = nf;
   goView("input");
+  const ease = "cubic-bezier(.2,.8,.2,1)", m = $("#main"), kp = $("#kp");
+  m.getAnimations().forEach(a => a.cancel());
+  m.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: ease });
+  if (kp && !kp.hidden) kp.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 380, easing: ease });
 }
 function catSec(name, tn, used, cap, capNote, breakdown) {
   const left = cap != null ? cap - used : null, w = cap ? Math.min(100, used / cap * 100) : 0;
