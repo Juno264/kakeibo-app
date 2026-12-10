@@ -38,7 +38,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:var(-
 .fs.act>small{color:var(--ink);font-weight:600}
 .fs.tap{cursor:pointer}
 .amtv{font-size:40px;line-height:1.1;font-variant-numeric:tabular-nums}
-.amtv.ph{color:var(--sub);opacity:.6}
+.amtv.ph{color:var(--sub)}
+.caret{display:inline-block;width:2px;height:.9em;margin-left:3px;vertical-align:-.08em;background:var(--ink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
 .fs input{width:100%;border:0;background:none;color:var(--ink);font:inherit;font-size:17px;outline:none;padding:2px 0}
 .fs input::placeholder{color:var(--sub);opacity:.7}
 .fs input[type=date]{text-align:left;-webkit-appearance:none;appearance:none;min-height:26px}
@@ -133,7 +135,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.5"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "1.6"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -237,7 +239,7 @@ function render() {
 }
 const BACK = '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M9 6h11v12H9l-6-6z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg>';
 function vInput() {
-  const f = st.form; if (!f.step) f.step = "amt";
+  const f = st.form; if (!f.step) f.step = "none"; // none：何も選んでいない／amt：金額（テンキー）／memo：名目
   $("#top").innerHTML = `<div class="tabs" id="kind"><button data-k="out" class="${f.kind === "out" ? "on" : ""}">支出<i></i></button><button data-k="in" class="${f.kind === "in" ? "on" : ""}">収入<i></i></button></div>`;
   const g = gOf(f.g);
   const top = f.kind === "in"
@@ -245,18 +247,24 @@ function vInput() {
     : OUT.map(k => `<button data-g="${k}" class="${k === f.g ? "on" : ""}">${esc(gOf(k).n)}</button>`).join("");
   const sub = f.kind === "out" && g.c.length ? `<div class="chips sub">${g.c.map(c => `<button data-c="${esc(c)}" class="${c === f.cat ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : "";
   $("#main").innerHTML = `<div class="in-main scroll">
-    <div class="fs tap${f.step === "amt" ? " act" : ""}" id="sAmt"><small>金額</small><div class="amtv${f.amt ? "" : " ph"}" id="amtv">${f.amt ? esc(yen(Number(f.amt))) : "¥0"}</div></div>
+    <div class="fs tap${f.step === "amt" ? " act" : ""}" id="sAmt"><small>金額</small><div class="amtv" id="amtv"></div></div>
     <div class="fs" id="ncats"><small>種目</small><div class="chips">${top}</div>${sub}</div>
     <label class="fs${f.step === "memo" ? " act" : ""}"><small>名目</small><input id="nmemo" type="text" enterkeyhint="done" autocomplete="off" placeholder="品目やお店" value="${esc(f.memo)}"></label>
     <label class="fs"><small>日付</small><input id="ndate" type="date" value="${esc(f.date)}"></label>
     <div class="after"><div class="err" id="nerr" style="margin:0 0 8px"></div>${f.step === "memo" ? `<button class="big" id="save">保存</button>` : ""}</div></div>`;
-  let kp = $("#kp"); if (!kp) { kp = document.createElement("div"); kp.id = "kp"; kp.className = "kp"; document.body.appendChild(kp); }
-  kp.hidden = f.step !== "amt";
+  let kp = $("#kp"); if (!kp) { kp = document.createElement("div"); kp.id = "kp"; kp.className = "kp"; kp.hidden = true; document.body.appendChild(kp); }
+  const want = f.step === "amt", ease = "cubic-bezier(.2,.8,.2,1)";
+  if (want && kp.hidden) { kp.hidden = false; kp.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 300, easing: ease }); }
+  else if (!want && !kp.hidden) { const a = kp.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 220, easing: "ease-in" }); a.onfinish = () => { kp.hidden = true; fit(); }; }
   kp.innerHTML = `<div class="g">${["1","2","3","4","5","6","7","8","9","000","0","del"].map(k => `<button data-key="${k}" class="${k === "000" ? "s" : ""}" aria-label="${k === "del" ? "1文字消す" : k}">${k === "del" ? BACK : k}</button>`).join("")}</div><button class="big" id="next">次へ（名目を入力）</button>`;
   const fit = () => { const m = document.querySelector(".in-main"); if (!m) return; const lim = (kp.hidden ? $("#nav") : kp).getBoundingClientRect().top; m.style.maxHeight = Math.max(120, lim - m.getBoundingClientRect().top) + "px"; m.style.overflowY = "auto"; };
+  if (!want && !kp.getAnimations().length) kp.hidden = true;
   fit(); window.onresize = () => { if (st.view === "input") fit(); };
   const keepText = () => { f.memo = $("#nmemo").value; f.date = $("#ndate").value || f.date; };
-  const showAmt = () => { const v = $("#amtv"); v.textContent = f.amt ? yen(Number(f.amt)) : "¥0"; v.classList.toggle("ph", !f.amt); };
+  // 金額の表示。選んでいるときは点滅するバー（カーソル）を末尾に出す
+  const showAmt = () => { const v = $("#amtv"); v.innerHTML = (f.amt ? esc(yen(Number(f.amt))) : `<span class="ph">¥${f.step === "amt" ? "" : "0"}</span>`) + (f.step === "amt" ? '<span class="caret"></span>' : ""); };
+  showAmt();
+  $(".in-main").onclick = e => { if (f.step === "amt" && !e.target.closest(".fs, button, input")) { f.step = "none"; vInput(); } }; // 何もないところを押すとテンキーを閉じる
   kp.onclick = e => {
     const b = e.target.closest("[data-key]"); if (!b) return;
     const k = b.dataset.key;
@@ -269,8 +277,8 @@ function vInput() {
     keepText(); f.step = "memo"; vInput();
     const m = $("#nmemo"); m.focus(); m.setSelectionRange(m.value.length, m.value.length);
   };
-  $("#sAmt").onclick = () => { keepText(); f.step = "amt"; document.activeElement && document.activeElement.blur(); vInput(); };
-  $("#nmemo").onfocus = () => { if (f.step !== "memo") { if (!f.amt) return; f.step = "memo"; kp.hidden = true; fit(); $("#sAmt").classList.remove("act"); $("#nmemo").closest(".fs").classList.add("act"); const a = document.querySelector(".after"); if (!$("#save")) { a.insertAdjacentHTML("beforeend", `<button class="big" id="save">保存</button>`); $("#save").onclick = save; } } };
+  $("#sAmt").onclick = () => { if (f.step === "amt") return; keepText(); f.step = "amt"; document.activeElement && document.activeElement.blur(); vInput(); };
+  $("#nmemo").onfocus = () => { if (f.step !== "memo") { const was = f.step; f.step = "memo"; if (was === "amt") { const a = kp.animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 220, easing: "ease-in" }); a.onfinish = () => { kp.hidden = true; fit(); }; } showAmt(); $("#sAmt").classList.remove("act"); $("#nmemo").closest(".fs").classList.add("act"); const a = document.querySelector(".after"); if (!$("#save")) { a.insertAdjacentHTML("beforeend", `<button class="big" id="save">保存</button>`); $("#save").onclick = save; } } };
   $("#nmemo").onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
   $("#ncats").onclick = e => {
     const b = e.target.closest("button"); if (!b) return; keepText();
@@ -281,14 +289,14 @@ function vInput() {
   $("#kind").onclick = e => { const b = e.target.closest("[data-k]"); if (!b || b.dataset.k === f.kind) return; keepText(); const nf = blank(b.dataset.k); nf.date = f.date; nf.amt = f.amt; nf.memo = f.memo; nf.step = f.step; nf.from = f.from; st.form = nf; vInput(); };
   async function save() {
     keepText(); const r = toRec(f);
-    if (!r.amt) { $("#nerr").textContent = "金額を入れてください"; f.step = "amt"; return vInput(); }
+    if (!r.amt) { f.step = "amt"; document.activeElement && document.activeElement.blur(); vInput(); $("#nerr").textContent = "金額を入れてください"; return; }
     if (!r.memo) { $("#nerr").textContent = "名目を入れてください"; $("#nmemo").focus(); return; }
     const b = $("#save"); if (b) { b.disabled = true; b.textContent = "保存中…"; }
     try {
       Object.assign(r, { id: newId(), at: Date.now() });
       await mutate(d => d.tx.push(r), `kakeibo: ${labelOf(r)} ${r.amt}円`);
       document.activeElement && document.activeElement.blur();
-      const nf = blank(f.kind); nf.date = f.date; nf.g = f.g; nf.cat = f.cat; nf.step = "amt"; st.form = nf;
+      const nf = blank(f.kind); nf.date = f.date; nf.g = f.g; nf.cat = f.cat; nf.step = "none"; st.form = nf;
       if (f.from === "cal") { // カレンダーの長押しから来たときは、保存したらカレンダーのその日に戻る
         nf.date = today(); goView("cal"); st.day = r.date; st.mo = r.date.slice(0, 7); vCal(); return;
       }
@@ -361,7 +369,6 @@ function recordOn(ds) {
   const ease = "cubic-bezier(.2,.8,.2,1)", m = $("#main"), kp = $("#kp");
   m.getAnimations().forEach(a => a.cancel());
   m.animate([{ opacity: 0, transform: "translateY(18px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: ease });
-  if (kp && !kp.hidden) kp.animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 380, easing: ease });
 }
 function catSec(name, tn, used, cap, capNote, breakdown) {
   const left = cap != null ? cap - used : null, w = cap ? Math.min(100, used / cap * 100) : 0;
