@@ -133,7 +133,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.4"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "1.5"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -370,15 +370,11 @@ function catSec(name, tn, used, cap, capNote, breakdown) {
     ${cap != null ? `<div class="meta">${esc(capNote || "予算")} ${esc(yen(cap))}　残り <b class="${left < 0 ? "neg" : ""}">${esc(yen(left))}</b></div><div class="track"><i class="${used > cap ? "o" : ""}" style="width:${w.toFixed(1)}%"></i></div>` : ""}
     ${breakdown && breakdown.length ? `<div class="meta">${breakdown.map(([c, v]) => `${esc(c)} ${esc(yen(v))}`).join("　")}</div>` : ""}</div>`;
 }
-// 貯金から：この期間に使った額と内訳。プレゼントはその年の合計と年間の上限も出す
-function savSec(R, y) {
-  const used = sumOf(R, r => r.g === "travel"), cap = CFG.giftYearly || 0;
+// 貯金から：この期間に使った額と内訳（予算・上限なし）
+function savSec(R) {
   const br = gOf("travel").c.map(c => [c, sumOf(R, r => r.g === "travel" && r.cat === c)]).filter(x => x[1]);
-  const yr = sumOf(st.data.tx.filter(r => r && r.date && typeof r.amt === "number"), r => r.g === "travel" && r.cat === "プレゼント" && r.date.slice(0, 4) === y);
-  const left = cap - yr, w = cap ? Math.min(100, yr / cap * 100) : 0;
-  return `<div class="fs"><span class="lab"><i class="dot" style="background:var(--grn)"></i>貯金から</span><div class="num">${esc(yen(used))}</div>
-    ${br.length ? `<div class="meta">${br.map(([c, v]) => `${esc(c)} ${esc(yen(v))}`).join("　")}</div>` : ""}
-    ${cap ? `<div class="meta">プレゼントの年間 ${esc(yen(cap))}　残り <b class="${left < 0 ? "neg" : ""}">${esc(yen(left))}</b></div><div class="track"><i class="${yr > cap ? "o" : ""}" style="width:${w.toFixed(1)}%"></i></div>` : ""}</div>`;
+  return `<div class="fs"><span class="lab"><i class="dot" style="background:var(--grn)"></i>貯金から</span><div class="num">${esc(yen(sumOf(R, r => r.g === "travel")))}</div>
+    ${br.length ? `<div class="meta">${br.map(([c, v]) => `${esc(c)} ${esc(yen(v))}`).join("　")}</div>` : ""}</div>`;
 }
 function vGraph() {
   const t = today(), S = summary(st.data, t), per = st.per || "week";
@@ -396,7 +392,7 @@ function vGraph() {
     secs = catSec("飲食・交際", "o", fUsed, W ? W.left + W.used : (w >= CFG.start ? CFG.weekly : null), W && W.mv ? "繰り越し・補填込み" : "繰り越し込み")
       + catSec("特別支出", "y", sumOf(R, r => r.g === "special"), null, "", bk(R, "special"))
       + catSec("固定費", "y", sumOf(R, r => r.g === "fixed"), null, "", bk(R, "fixed"))
-      + savSec(R, w.slice(0, 4));
+      + savSec(R);
   } else {
     const m = st.mo; R = rowsOfMonth(m);
     title = ym(m); prevOk = true; nextOk = m < t.slice(0, 7);
@@ -405,7 +401,7 @@ function vGraph() {
     secs = catSec("飲食・交際", "o", sumOf(R, r => r.g === "food"), Math.round(CFG.weekly * days / 7), `週${yen(CFG.weekly)}×${days}日分`)
       + catSec("特別支出", "y", sumOf(R, r => r.g === "special" || r.g === "move"), sp ? sp.frame : CFG.spMonthly, sp ? "繰り越し込み" : "予算", bk(R, "special"))
       + catSec("固定費", "y", sumOf(R, r => r.g === "fixed"), fxB, "予算", bk(R, "fixed"))
-      + savSec(R, m.slice(0, 4));
+      + savSec(R);
   }
   const inc = sumOf(R, r => r.g === "income"), out = sumOf(R, isOut);
   $("#main").innerHTML = barNav(title, prevOk, nextOk).replace('class="bar"', 'class="bar" style="border-bottom:1px solid var(--line)"')
@@ -424,7 +420,7 @@ function vSet() {
       <span>飲食・交際</span><span>週 ${esc(yen(CFG.weekly))}（繰り越しあり）</span>
       <span>特別支出</span><span>月 ${esc(yen(CFG.spMonthly))}（繰り越しあり）</span>
       <span>固定費</span><span>月 ${esc(yen(Object.values(FIXED(today().slice(0, 7))).reduce((a, b) => a + b, 0)))}</span>
-      <span>貯金から</span><span>予算外（プレゼントは年 ${esc(yen(CFG.giftYearly || 0))}まで）</span></div>
+      <span>貯金から</span><span>予算外（旅行・プレゼントなど）</span></div>
       <div class="note">金額を変えるときは Claude に頼んでください。</div></div>
     ${S.left < 0 && S.sp ? `<div class="fs"><small>補填</small><div style="margin:2px 0 10px">今週の飲食・交際が ${esc(yen(-S.left))} 足りません。特別支出から移せます。</div><button class="big" id="mv">特別支出から ${esc(yen(-S.left))} 移す</button></div>` : ""}
     <div class="fs"><small>GitHub のトークン</small><input class="tk" type="password" id="tk" placeholder="${getTok() ? "保存済み（入れ直すときだけ貼り付け）" : "github_pat_…"}" autocomplete="off">
