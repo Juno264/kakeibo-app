@@ -321,11 +321,12 @@ function vCal() {
     const parts = [["i", sumOf(dr, r => r.g === "income")], ["o", sumOf(dr, r => r.g === "food")], ["y", sumOf(dr, r => isOut(r) && r.g !== "food" && r.g !== "travel")], ["gr", sumOf(dr, r => r.g === "travel")]];
     g += `<button class="d${st.day === ds ? " sel" : ""}" data-d="${ds}"><span class="n${ds === t ? " t" : ""}">${dn}</span><span class="v">${parts.filter(x => x[1]).map(([c, v]) => `<span class="${c}">${v.toLocaleString("ja-JP")}</span>`).join("")}</span></button>`;
   }
-  const by = {}; R.forEach(r => (by[r.date] = by[r.date] || []).push(r));
+  // 日を選んでいるときはその日だけ、選んでいないときは月の記録を新しい順に全部
+  const by = {}; (st.day ? R.filter(r => r.date === st.day) : R).forEach(r => (by[r.date] = by[r.date] || []).push(r));
   const list = Object.keys(by).sort().reverse().map(d => {
     const rs = by[d].sort((a, b) => (b.at || 0) - (a.at || 0)), o = sumOf(rs, isOut);
     return `<div class="dh${st.day === d ? " sel" : ""}" id="d-${d}"><span>${Number(d.slice(5, 7))}月${Number(d.slice(8))}日（${dowOf(d)}）</span><span>${o ? "支出 " + esc(yen(o)) : ""}</span></div>${rs.map(rowHTML).join("")}`;
-  }).join("") || `<div class="empty">この月の記録はありません</div>`;
+  }).join("") || (st.day ? `<div class="dh sel"><span>${Number(st.day.slice(5, 7))}月${Number(st.day.slice(8))}日（${dowOf(st.day)}）</span><span></span></div><div class="empty">この日の記録はありません。日付を長押しすると、この日の記録を入れられます。</div>` : `<div class="empty">この月の記録はありません</div>`);
   $("#main").innerHTML = triHTML(sumOf(R, r => r.g === "income"), sumOf(R, isOut)) + `<div class="cal" id="cal">${g}</div>
     <div class="legend"><span><i class="dot" style="background:var(--out)"></i>飲食・交際</span><span><i class="dot" style="background:var(--yel)"></i>特別支出・固定費</span><span><i class="dot" style="background:var(--grn)"></i>旅行</span><span><i class="dot" style="background:var(--in)"></i>収入</span></div>
     <div class="scroll" id="list">${list}</div>`;
@@ -344,10 +345,9 @@ function vCal() {
   cal.oncontextmenu = e => e.preventDefault();
   cal.onclick = e => {
     if (lp && lp.fired) { lp = null; return; }
-    const b = e.target.closest("[data-d]"); if (!b) return; st.day = b.dataset.d; vCal();
-    const h = document.getElementById("d-" + st.day); if (h) $("#list").scrollTop = h.offsetTop - $("#list").offsetTop; else toast("この日の記録はありません");
+    const b = e.target.closest("[data-d]"); if (!b) return;
+    st.day = st.day === b.dataset.d ? null : b.dataset.d; vCal(); // 同じ日をもう一度押すと選択を外して全部に戻す
   };
-  if (st.day) { const h = document.getElementById("d-" + st.day); if (h) $("#list").scrollTop = h.offsetTop - $("#list").offsetTop; }
   document.querySelectorAll(".row[data-id]").forEach(e => e.onclick = () => edit(st.data.tx.find(r => r.id === e.dataset.id)));
 }
 function recordOn(ds) {
