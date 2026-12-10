@@ -159,7 +159,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.8"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.9"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -572,6 +572,21 @@ const vv = window.visualViewport;
 const pin = () => { const y = vv ? vv.offsetTop : 0; document.body.style.transform = y > 0 ? `translateY(${y}px)` : ""; };
 if (vv) { vv.addEventListener("scroll", pin); vv.addEventListener("resize", pin); }
 document.addEventListener("focusin", () => { [0, 60, 320].forEach(t => setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); pin(); }, t)); });
+// 記録を直す画面だけは、入力欄を選んだらキーボードの高さだけ画面ごと持ち上げて、入力欄がキーボードの上に来るようにする
+function liftSheet() {
+  const sh = $("#sh"); if (!sh) return;
+  const panel = sh.querySelector(".panel"), a = document.activeElement;
+  const typing = a && a.tagName === "INPUT" && sh.contains(a);
+  const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+  const lift = typing ? kb : 0;
+  sh.style.transition = "padding-bottom .28s cubic-bezier(.2,.8,.2,1)";
+  sh.style.paddingBottom = lift + "px";
+  panel.style.maxHeight = lift ? (window.innerHeight - lift - 16) + "px" : "";
+  if (typing && lift) setTimeout(() => { const r = a.getBoundingClientRect(), p = panel.getBoundingClientRect(); if (r.bottom > p.bottom - 8 || r.top < p.top) panel.scrollTop += r.bottom - p.bottom + 24; }, 300);
+}
+if (vv) vv.addEventListener("resize", liftSheet);
+document.addEventListener("focusin", () => setTimeout(liftSheet, 30));
+document.addEventListener("focusout", () => setTimeout(liftSheet, 80));
 // そもそもずらさせない：まだ選ばれていない文字・数字の欄をタップしたときは、iPhone 任せにせず「画面を動かさずに選ぶ」で選ぶ
 document.addEventListener("touchend", e => {
   const el = e.target.closest && e.target.closest('input[type="text"], input[type="tel"], input[type="password"]');
