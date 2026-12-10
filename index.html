@@ -433,7 +433,26 @@ async function start() {
   try { if (!CFG) await loadLogic(); st.data = (await getFile()).data; render(); }
   catch (e) { if (e.auth) needToken(e.message); else $("#main").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
-$("#nav").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; st.view = b.dataset.v; try { sessionStorage.setItem("view", st.view); } catch (x) { } st.day = null; window.scrollTo(0, 0); render(); };
+const VIEWS = ["input", "cal", "graph", "set"];
+function goView(v, dir) {
+  if (v === st.view) return;
+  st.view = v; try { sessionStorage.setItem("view", st.view); } catch (x) { } st.day = null; window.scrollTo(0, 0); render();
+  if (dir) { const m = $("#main"); m.animate([{ transform: `translateX(${dir * 40}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" }); }
+}
+$("#nav").onclick = e => { const b = e.target.closest("[data-v]"); if (b) goView(b.dataset.v); };
+// 左右のスワイプで下のタブを移動（左へ払うと次、右へ払うと前）
+let sw = null;
+document.addEventListener("touchstart", e => {
+  if (e.touches.length !== 1 || $("#layer").innerHTML || e.target.closest("input")) { sw = null; return; }
+  const t = e.touches[0]; sw = { x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+document.addEventListener("touchend", e => {
+  if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y, dt = Date.now() - sw.at; sw = null;
+  if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.6 || dt > 700) return;
+  if (document.activeElement && document.activeElement.tagName === "INPUT") return;
+  const i = VIEWS.indexOf(st.view), j = i + (dx < 0 ? 1 : -1);
+  if (j >= 0 && j < VIEWS.length) goView(VIEWS[j], dx < 0 ? 1 : -1);
+}, { passive: true });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.data && !$("#layer").innerHTML && st.view !== "input") start(); });
 document.addEventListener("keydown", e => {
   if (st.view !== "input" || !st.form || st.form.step !== "amt" || e.target.tagName === "INPUT") return;
