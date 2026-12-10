@@ -159,7 +159,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.9"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "3.0"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -572,21 +572,30 @@ const vv = window.visualViewport;
 const pin = () => { const y = vv ? vv.offsetTop : 0; document.body.style.transform = y > 0 ? `translateY(${y}px)` : ""; };
 if (vv) { vv.addEventListener("scroll", pin); vv.addEventListener("resize", pin); }
 document.addEventListener("focusin", () => { [0, 60, 320].forEach(t => setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); pin(); }, t)); });
-// 記録を直す画面だけは、入力欄を選んだらキーボードの高さだけ画面ごと持ち上げて、入力欄がキーボードの上に来るようにする
-function liftSheet() {
+// 記録を直す画面だけは、入力欄を選んだらキーボードと一緒に画面ごと持ち上げる
+// iPhone はキーボードが出終わってから高さを知らせてくるので、それを待たずに、前に測った高さ（初回は目安）で同時に動かし始める
+const kbMem = {};
+try { Object.assign(kbMem, JSON.parse(localStorage.getItem("kb_h") || "{}")); } catch (e) { }
+const kbNow = () => vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+function liftSheet(fast) {
   const sh = $("#sh"); if (!sh) return;
   const panel = sh.querySelector(".panel"), a = document.activeElement;
-  const typing = a && a.tagName === "INPUT" && sh.contains(a);
-  const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
-  const lift = typing ? kb : 0;
-  sh.style.transition = "padding-bottom .28s cubic-bezier(.2,.8,.2,1)";
-  sh.style.paddingBottom = lift + "px";
-  panel.style.maxHeight = lift ? (window.innerHeight - lift - 16) + "px" : "";
-  if (typing && lift) setTimeout(() => { const r = a.getBoundingClientRect(), p = panel.getBoundingClientRect(); if (r.bottom > p.bottom - 8 || r.top < p.top) panel.scrollTop += r.bottom - p.bottom + 24; }, 300);
+  const typing = a && a.tagName === "INPUT" && a.type !== "date" && sh.contains(a);
+  const kind = a && a.type === "tel" ? "tel" : "text";
+  let kb = 0;
+  if (typing) { const real = kbNow(); kb = real > 80 ? real : (kbMem[kind] || Math.round(window.innerHeight * (kind === "tel" ? 0.40 : 0.45))); }
+  const room = panel.getBoundingClientRect().top - (parseFloat(getComputedStyle(panel).transform.split(",")[5]) || 0) - 56; // 上の端（時計の下）まで
+  const lift = Math.max(0, Math.min(kb, room));
+  panel.style.transition = `transform ${fast ? 0.15 : 0.34}s cubic-bezier(.32,.72,0,1)`;
+  panel.style.transform = lift ? `translateY(${-lift}px)` : "";
 }
-if (vv) vv.addEventListener("resize", liftSheet);
-document.addEventListener("focusin", () => setTimeout(liftSheet, 30));
-document.addEventListener("focusout", () => setTimeout(liftSheet, 80));
+if (vv) vv.addEventListener("resize", () => {
+  const a = document.activeElement, kb = kbNow();
+  if (a && a.tagName === "INPUT" && kb > 80) { kbMem[a.type === "tel" ? "tel" : "text"] = Math.round(kb); try { localStorage.setItem("kb_h", JSON.stringify(kbMem)); } catch (e) { } }
+  liftSheet(true); // 実際の高さが分かったら、ずれた分だけ素早く合わせる
+});
+document.addEventListener("focusin", () => liftSheet());
+document.addEventListener("focusout", () => setTimeout(() => liftSheet(), 60));
 // そもそもずらさせない：まだ選ばれていない文字・数字の欄をタップしたときは、iPhone 任せにせず「画面を動かさずに選ぶ」で選ぶ
 document.addEventListener("touchend", e => {
   const el = e.target.closest && e.target.closest('input[type="text"], input[type="tel"], input[type="password"]');
