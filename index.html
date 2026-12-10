@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="icon.png">
 <title>家計簿</title>
 <style>
-:root{color-scheme:light dark;--bg:#f2f3f5;--card:#fff;--ink:#14181f;--sub:#6b7380;--line:#e3e6eb;--navy:#1f2d4d;--on:#fff;--chip:#eceef2;--out:#b4543f;--in:#2f5fa8;--track:#e4e8ef;--warn:#d4513b}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1118;--card:#171c26;--ink:#e9edf3;--sub:#8e97a6;--line:#262d3a;--navy:#9db3dc;--on:#0d1118;--chip:#222937;--out:#f0957f;--in:#8fb4ef;--track:#283142;--warn:#ff8c78}}
+:root{color-scheme:light dark;--bg:#f2f3f5;--card:#fff;--ink:#14181f;--sub:#6b7380;--line:#e3e6eb;--navy:#1f2d4d;--on:#fff;--chip:#eceef2;--out:#b4543f;--in:#2f5fa8;--yel:#a8780a;--grn:#3d8a4e;--track:#e4e8ef;--warn:#d4513b}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1118;--card:#171c26;--ink:#e9edf3;--sub:#8e97a6;--line:#262d3a;--navy:#9db3dc;--on:#0d1118;--chip:#222937;--out:#f0957f;--in:#8fb4ef;--yel:#e8c25a;--grn:#82cf92;--track:#283142;--warn:#ff8c78}}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -63,6 +63,10 @@ main{padding:14px max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-i
 .cal .v{font-size:11px;text-align:right;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap;overflow:hidden}
 .cal .v .o{color:var(--out);display:block}
 .cal .v .i{color:var(--in);display:block}
+.cal .v .y{color:var(--yel);display:block}
+.cal .v .g{color:var(--grn);display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--sub);margin:8px 2px 0}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
 .sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:12px}
 .sum div{padding:9px 12px;border-left:1px solid var(--line)}
 .sum div:first-child{border-left:0}
@@ -258,8 +262,9 @@ function vCal() {
     const dn = i - lead + 1;
     if (dn < 1 || dn > days) { g += `<div class="d x"></div>`; continue; }
     const ds = m + "-" + pad(dn), dr = R.filter(r => r.date === ds);
-    const o = dr.filter(isOut).reduce((a, r) => a + r.amt, 0), n = dr.filter(r => r.g === "income").reduce((a, r) => a + r.amt, 0);
-    g += `<button class="d${st.day === ds ? " sel" : ""}" data-d="${ds}"><span class="n${ds === t ? " t" : ""}">${dn}</span><span class="v">${n ? `<span class="i">${n.toLocaleString("ja-JP")}</span>` : ""}${o ? `<span class="o">${o.toLocaleString("ja-JP")}</span>` : ""}</span></button>`;
+    const tot = f => dr.filter(f).reduce((a, r) => a + r.amt, 0);
+    const parts = [["i", tot(r => r.g === "income")], ["o", tot(r => r.g === "food")], ["y", tot(r => isOut(r) && r.g !== "food" && r.g !== "travel")], ["g", tot(r => r.g === "travel")]];
+    g += `<button class="d${st.day === ds ? " sel" : ""}" data-d="${ds}"><span class="n${ds === t ? " t" : ""}">${dn}</span><span class="v">${parts.filter(x => x[1]).map(([c, v]) => `<span class="${c}">${v.toLocaleString("ja-JP")}</span>`).join("")}</span></button>`;
   }
   const inc = R.filter(r => r.g === "income").reduce((a, r) => a + r.amt, 0), out = R.filter(isOut).reduce((a, r) => a + r.amt, 0);
   const L = st.day ? R.filter(r => r.date === st.day) : R;
@@ -268,7 +273,8 @@ function vCal() {
     const rs = by[d].sort((a, b) => (b.at || 0) - (a.at || 0)), o = rs.filter(isOut).reduce((a, r) => a + r.amt, 0);
     return `<div class="dh"><span>${Number(d.slice(5, 7))}月${Number(d.slice(8))}日（${dowOf(d)}）</span><span>${o ? "支出 " + esc(yen(o)) : ""}</span></div><div class="group">${rs.map(rowHTML).join("")}</div>`;
   }).join("") || `<div class="group"><div class="empty">記録はありません</div></div>`;
-  $("#main").innerHTML = `<div class="cal" id="cal">${g}</div>${sumHTML(inc, out, "合計")}
+  $("#main").innerHTML = `<div class="cal" id="cal">${g}</div>
+    <div class="legend"><span><i style="background:var(--out)"></i>飲食・交際</span><span><i style="background:var(--yel)"></i>特別支出・固定費</span><span><i style="background:var(--grn)"></i>旅行</span><span><i style="background:var(--in)"></i>収入</span></div>${sumHTML(inc, out, "合計")}
     ${st.day ? `<div class="note">${Number(st.day.slice(8))}日だけ表示中（もう一度タップで解除）</div>` : ""}${list}`;
   $("#pm").onclick = () => { st.mo = addM(m, -1); st.day = null; vCal(); };
   $("#nm").onclick = () => { st.mo = addM(m, 1); st.day = null; vCal(); };
