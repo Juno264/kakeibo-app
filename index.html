@@ -159,7 +159,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "3.0"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "3.1"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -581,13 +581,24 @@ function liftSheet(fast) {
   const sh = $("#sh"); if (!sh) return;
   const panel = sh.querySelector(".panel"), a = document.activeElement;
   const typing = a && a.tagName === "INPUT" && a.type !== "date" && sh.contains(a);
-  const kind = a && a.type === "tel" ? "tel" : "text";
+  const kind = a && a.type === "tel" ? "tel" : "text", TOP = 56, ease = "cubic-bezier(.32,.72,0,1)";
   let kb = 0;
   if (typing) { const real = kbNow(); kb = real > 80 ? real : (kbMem[kind] || Math.round(window.innerHeight * (kind === "tel" ? 0.40 : 0.45))); }
-  const room = panel.getBoundingClientRect().top - (parseFloat(getComputedStyle(panel).transform.split(",")[5]) || 0) - 56; // 上の端（時計の下）まで
-  const lift = Math.max(0, Math.min(kb, room));
-  panel.style.transition = `transform ${fast ? 0.15 : 0.34}s cubic-bezier(.32,.72,0,1)`;
-  panel.style.transform = lift ? `translateY(${-lift}px)` : "";
+  clearTimeout(panel._sw);
+  if (!kb) { // キーボードが閉じたら元の位置へ
+    panel.style.transition = `transform .34s ${ease}`; panel.style.transform = ""; panel.style.maxHeight = ""; panel.dataset.sw = ""; return;
+  }
+  const avail = window.innerHeight - kb - TOP; // キーボードの上で見える高さ
+  const natural = panel.dataset.sw ? panel.scrollHeight : panel.offsetHeight;
+  const toFinal = () => { // 入りきらないときは、高さを見える分に縮めて中をスクロールできるようにする（上の端の位置は変わらない）
+    panel.style.transition = "none"; panel.style.maxHeight = avail + "px"; panel.style.transform = `translateY(${-kb}px)`; panel.dataset.sw = "1";
+    const r = a.getBoundingClientRect(), b = window.innerHeight - kb - 8; if (r.bottom > b) panel.scrollTop += r.bottom - b;
+  };
+  if (natural <= avail) { panel.style.transition = `transform ${fast ? .15 : .34}s ${ease}`; panel.style.maxHeight = ""; panel.dataset.sw = ""; panel.style.transform = `translateY(${-kb}px)`; return; }
+  if (panel.dataset.sw || fast) { toFinal(); return; }
+  // まず上の端（時計の下）までキーボードと一緒にすべらせ、動き終わってから高さを切り替える
+  panel.style.transition = `transform .34s ${ease}`; panel.style.transform = `translateY(${-(window.innerHeight - TOP - natural)}px)`;
+  panel._sw = setTimeout(toFinal, 360);
 }
 if (vv) vv.addEventListener("resize", () => {
   const a = document.activeElement, kb = kbNow();
