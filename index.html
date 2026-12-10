@@ -124,6 +124,23 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .panel{background:var(--sheet);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:0 0 calc(12px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
 .panel .bar{border-bottom:1px solid var(--line)}
 .ib{background:none;border:0;color:var(--sub);font-size:15px;height:44px;padding:0 12px;cursor:pointer}
+/* 押した感じ（押している間だけ少し縮む・暗くなる） */
+button{transition:transform .12s ease,background-color .15s ease,opacity .15s ease,color .15s ease}
+button:active{transform:scale(.96)}
+.big:active{transform:scale(.98);opacity:.85}
+.chips button:active{transform:scale(.92)}
+.chips button.on{animation:pop .22s ease-out}
+@keyframes pop{0%{transform:scale(.9)}60%{transform:scale(1.04)}100%{transform:scale(1)}}
+.arr:active,.ib:active{background:var(--chip);border-radius:22px;transform:none}
+.tabs button:active{transform:none;opacity:.6}
+nav button:active{transform:none}
+nav button svg{transition:transform .15s ease}
+nav button:active svg{transform:scale(.85)}
+nav button.on svg{animation:pop .25s ease-out}
+.row{transition:background-color .15s ease}
+.cal .d:active{transform:none;background:var(--chip)}
+.txtbtn:active{transform:scale(.97)}
+.txtbtn.sure{animation:pop .25s ease-out}
 </style>
 </head>
 <body>
@@ -138,7 +155,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.9"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.0"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -434,28 +451,49 @@ function vSet() {
 function edit(rec) {
   if (!rec) return;
   const f = { kind: rec.g === "income" ? "in" : "out", amt: String(rec.amt), g: rec.g, cat: rec.cat || "", memo: rec.memo || "", date: rec.date };
-  let sure = false;
-  const close = () => { $("#layer").innerHTML = ""; };
+  let sure = false, first = true;
+  const ease = "cubic-bezier(.2,.8,.2,1)";
+  // 閉じるときは下へすべらせてから消す
+  const close = () => new Promise(res => {
+    const sh = $("#sh"); if (!sh) return res();
+    sh.querySelector(".panel").animate([{ transform: "none" }, { transform: "translateY(100%)" }], { duration: 240, easing: "ease-in", fill: "forwards" });
+    sh.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: "forwards" }).onfinish = () => { $("#layer").innerHTML = ""; res(); };
+  });
+  const rowEl = () => document.querySelector(`.row[data-id="${CSS.escape(rec.id)}"]`);
   const draw = () => {
     $("#layer").innerHTML = `<div class="sheet" id="sh"><div class="panel"><div class="bar"><b>記録を直す</b><button class="ib" id="x">閉じる</button></div>
       ${formHTML(f, "e")}<div class="after"><div class="err" id="eerr" style="margin-bottom:8px"></div><button class="big" id="es">保存</button>
       <button class="txtbtn warn${sure ? " sure" : ""}" id="ed" style="margin-top:8px">${sure ? "本当に削除する" : "この記録を削除"}</button></div></div></div>`;
+    if (first) { // 開くときは下からせり上げる
+      first = false;
+      $("#sh .panel").animate([{ transform: "translateY(100%)" }, { transform: "none" }], { duration: 320, easing: ease });
+      $("#sh").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    }
     const keep = bindForm(f, "e", draw);
     $("#x").onclick = close;
     $("#sh").onclick = e => { if (e.target.id === "sh") close(); };
     $("#ed").onclick = async () => {
       if (!sure) { keep(); sure = true; draw(); return; }
-      try { await mutate(d => { d.tx = d.tx.filter(r => r.id !== rec.id); }, `kakeibo: 削除 ${labelOf(rec)} ${rec.amt}円`); close(); render(); }
-      catch (e) { $("#eerr").textContent = e.message; }
+      // 先に見た目を進める：シートを閉じて、一覧の行をたたみながら消す。保存は裏で行う
+      const job = mutate(d => { d.tx = d.tx.filter(r => r.id !== rec.id); }, `kakeibo: 削除 ${labelOf(rec)} ${rec.amt}円`);
+      await close();
+      const el = rowEl();
+      if (el) {
+        const h = el.offsetHeight;
+        await new Promise(res => { el.animate([{ height: h + "px", opacity: 1, transform: "none" }, { height: h + "px", opacity: 0, transform: "translateX(-24px)", offset: 0.55 }, { height: "0px", opacity: 0, paddingTop: "0px", paddingBottom: "0px", borderBottomWidth: "0px" }], { duration: 380, easing: "ease-in-out", fill: "forwards" }).onfinish = res; });
+      }
+      try { await job; render(); }
+      catch (e) { render(); $("#main").insertAdjacentHTML("afterbegin", `<div class="err" style="padding:8px 20px">削除できませんでした：${esc(e.message)}</div>`); }
     };
     $("#es").onclick = async () => {
       keep(); const r = toRec(f); if (!r.amt) { $("#eerr").textContent = "金額を入れてください"; return; }
       if (!r.memo) { $("#eerr").textContent = "名目を入れてください"; return; }
-      $("#es").disabled = true;
+      const b = $("#es"); b.disabled = true; b.textContent = "保存中…";
       try {
         await mutate(d => { const x = d.tx.find(y => y.id === rec.id); if (!x) throw new Error("この記録が見つかりません"); Object.assign(x, r); }, `kakeibo: 修正 ${labelOf(r)} ${r.amt}円`);
-        close(); render();
-      } catch (e) { $("#eerr").textContent = e.message; $("#es").disabled = false; }
+        await close(); render();
+        const el = rowEl(); if (el) el.animate([{ backgroundColor: "var(--line)" }, { backgroundColor: "transparent" }], { duration: 900, easing: "ease-out" }); // 直した行を一瞬光らせる
+      } catch (e) { $("#eerr").textContent = e.message; b.disabled = false; b.textContent = "保存"; }
     };
   };
   draw();
@@ -510,6 +548,7 @@ document.addEventListener("touchend", e => {
   }
 }, { passive: true });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.data && !$("#layer").innerHTML && st.view !== "input") start(); });
+document.addEventListener("touchstart", () => { }, { passive: true }); // iPhone で押している間の見た目（:active）を効かせる
 render(); start();
 }
 </script>
