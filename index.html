@@ -159,7 +159,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "3.2"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "3.3"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -446,7 +446,7 @@ function vSet() {
       ${upd.latest && cmpVer(upd.latest, APP_VERSION) > 0 ? `<div style="margin:6px 0 10px">新しいバージョン ${esc(upd.latest)} があります。</div><button class="big" id="doupd">更新する</button><div class="note">トークンや記録はそのまま残ります。</div>` : `<button class="txtbtn" id="chkupd" style="text-align:left;padding:0;height:36px">更新を確認</button>`}</div></div>`;
   $("#sv").onclick = () => { const v = $("#tk").value.trim(); if (!v) return; setTok(v); start(); };
   $("#rm").onclick = () => { setTok(""); location.reload(); };
-  const du = $("#doupd"); if (du) du.onclick = () => { du.textContent = "更新中…"; location.replace(location.pathname + "?v=" + Date.now()); };
+  const du = $("#doupd"); if (du) du.onclick = () => { du.textContent = "更新中…"; try { localStorage.setItem("want_ver", upd.latest); } catch (e) { } location.replace(location.pathname + "?v=" + Date.now()); };
   const cu = $("#chkupd"); if (cu) cu.onclick = async () => { cu.textContent = "確認中…"; await checkUpdate(); if (st.view === "set") vSet(); };
   const mv = $("#mv"); if (mv) mv.onclick = async () => {
     mv.disabled = true;
@@ -616,7 +616,15 @@ document.addEventListener("touchend", e => {
   if (!el || el === document.activeElement || el.disabled) return;
   e.preventDefault(); el.focus({ preventScroll: true }); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (x) { }
 }, { passive: false });
-render(); start(); checkUpdate();
+// 更新したあとにホーム画面から開き直すと、iPhone が前に保存しておいた古い画面を出すことがある
+// 更新を選んだバージョンより古い画面で開いたときは、何も表示せずに最新の画面を取り直す（何度も繰り返さないよう間隔をあける）
+const wantVer = (() => { try { return localStorage.getItem("want_ver"); } catch (e) { return null; } })();
+let reloading = false;
+if (wantVer && cmpVer(wantVer, APP_VERSION) > 0) {
+  let last = 0; try { last = Number(sessionStorage.getItem("upd_try") || 0); } catch (e) { }
+  if (Date.now() - last > 4000) { try { sessionStorage.setItem("upd_try", String(Date.now())); } catch (e) { } reloading = true; location.replace(location.pathname + "?v=" + Date.now()); }
+} else { try { localStorage.setItem("want_ver", APP_VERSION); } catch (e) { } } // 一度でも開いた一番新しいバージョンを覚えておき、それより古い画面では開かない
+if (!reloading) { render(); start(); checkUpdate(); }
 }
 </script>
 </body>
