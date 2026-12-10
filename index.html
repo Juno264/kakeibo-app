@@ -155,7 +155,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.0"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.1"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -549,6 +549,11 @@ document.addEventListener("touchend", e => {
 }, { passive: true });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.data && !$("#layer").innerHTML && st.view !== "input") start(); });
 document.addEventListener("touchstart", () => { }, { passive: true }); // iPhone で押している間の見た目（:active）を効かせる
+// キーボードが出ても画面全体を上にずらさない。iPhone は入力欄を見せるために画面をずらすので、ずれた分だけ戻す
+const vv = window.visualViewport;
+const pin = () => { const y = vv ? vv.offsetTop : 0; document.body.style.transform = y > 0 ? `translateY(${y}px)` : ""; };
+if (vv) { vv.addEventListener("scroll", pin); vv.addEventListener("resize", pin); }
+document.addEventListener("focusin", () => { [0, 60, 320].forEach(t => setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); pin(); }, t)); });
 render(); start();
 }
 </script>
