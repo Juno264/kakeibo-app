@@ -132,7 +132,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.1"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "1.2"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -325,7 +325,7 @@ function vCal() {
   const list = Object.keys(by).sort().reverse().map(d => {
     const rs = by[d].sort((a, b) => (b.at || 0) - (a.at || 0)), o = sumOf(rs, isOut);
     return `<div class="dh${st.day === d ? " sel" : ""}" id="d-${d}"><span>${Number(d.slice(5, 7))}月${Number(d.slice(8))}日（${dowOf(d)}）</span><span>${o ? "支出 " + esc(yen(o)) : ""}</span></div>${rs.map(rowHTML).join("")}`;
-  }).join("") || (st.day ? `<div class="dh sel"><span>${Number(st.day.slice(5, 7))}月${Number(st.day.slice(8))}日（${dowOf(st.day)}）</span><span></span></div><div class="empty">この日の記録はありません。日付を長押しすると、この日の記録を入れられます。</div>` : `<div class="empty">この月の記録はありません</div>`);
+  }).join("") || (st.day ? `<div class="dh sel"><span>${Number(st.day.slice(5, 7))}月${Number(st.day.slice(8))}日（${dowOf(st.day)}）</span><span></span></div><div class="empty">この日の記録はありません</div>` : `<div class="empty">この月の記録はありません</div>`);
   $("#main").innerHTML = triHTML(sumOf(R, r => r.g === "income"), sumOf(R, isOut)) + `<div class="cal" id="cal">${g}</div>
     <div class="legend"><span><i class="dot" style="background:var(--out)"></i>飲食・交際</span><span><i class="dot" style="background:var(--yel)"></i>特別支出・固定費</span><span><i class="dot" style="background:var(--grn)"></i>旅行</span><span><i class="dot" style="background:var(--in)"></i>収入</span></div>
     <div class="scroll" id="list">${list}</div>`;
