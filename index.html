@@ -118,7 +118,6 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .panel{background:var(--sheet);width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:0 0 calc(12px + env(safe-area-inset-bottom));max-height:92dvh;overflow:auto}
 .panel .bar{border-bottom:1px solid var(--line)}
 .ib{background:none;border:0;color:var(--sub);font-size:15px;height:44px;padding:0 12px;cursor:pointer}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh) + 16px);background:var(--ink);color:var(--on);padding:9px 16px;border-radius:9px;font-size:14px;z-index:9;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -133,7 +132,7 @@ nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;st
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "1.0"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "1.1"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -290,10 +289,9 @@ function vInput() {
       document.activeElement && document.activeElement.blur();
       const nf = blank(f.kind); nf.date = f.date; nf.g = f.g; nf.cat = f.cat; nf.step = "amt"; st.form = nf;
       if (f.from === "cal") { // カレンダーの長押しから来たときは、保存したらカレンダーのその日に戻る
-        nf.date = today(); goView("cal"); st.day = r.date; st.mo = r.date.slice(0, 7); vCal();
-        toast(`${labelOf(r)} ${yen(r.amt)} を記録しました`); return;
+        nf.date = today(); goView("cal"); st.day = r.date; st.mo = r.date.slice(0, 7); vCal(); return;
       }
-      vInput(); toast(`${labelOf(r)} ${yen(r.amt)} を記録しました`);
+      vInput();
     } catch (e) { $("#nerr").textContent = e.message; if (b) { b.disabled = false; b.textContent = "保存"; } }
   }
   const sv = $("#save"); if (sv) sv.onclick = save;
@@ -354,7 +352,6 @@ function vCal() {
 function recordOn(ds) {
   const nf = blank("out"); nf.date = ds; nf.from = "cal"; nf.step = "amt"; st.form = nf;
   goView("input");
-  toast(`${Number(ds.slice(5, 7))}月${Number(ds.slice(8))}日の記録`);
 }
 function catSec(name, tn, used, cap, capNote, breakdown) {
   const left = cap != null ? cap - used : null, w = cap ? Math.min(100, used / cap * 100) : 0;
@@ -419,8 +416,8 @@ function vSet() {
   $("#rm").onclick = () => { setTok(""); location.reload(); };
   const mv = $("#mv"); if (mv) mv.onclick = async () => {
     mv.disabled = true;
-    try { const amt = -S.left; await mutate(d => d.tx.push({ id: newId(), date: today(), g: "move", cat: "補填", amt, memo: "特別支出から飲食・交際へ", at: Date.now() }), `kakeibo: 補填 ${amt}円`); vSet(); toast("補填しました"); }
-    catch (e) { toast(e.message); mv.disabled = false; }
+    try { const amt = -S.left; await mutate(d => d.tx.push({ id: newId(), date: today(), g: "move", cat: "補填", amt, memo: "特別支出から飲食・交際へ", at: Date.now() }), `kakeibo: 補填 ${amt}円`); vSet(); }
+    catch (e) { mv.textContent = e.message; mv.disabled = false; }
   };
 }
 
@@ -439,7 +436,7 @@ function edit(rec) {
     $("#sh").onclick = e => { if (e.target.id === "sh") close(); };
     $("#ed").onclick = async () => {
       if (!sure) { keep(); sure = true; draw(); return; }
-      try { await mutate(d => { d.tx = d.tx.filter(r => r.id !== rec.id); }, `kakeibo: 削除 ${labelOf(rec)} ${rec.amt}円`); close(); render(); toast("削除しました"); }
+      try { await mutate(d => { d.tx = d.tx.filter(r => r.id !== rec.id); }, `kakeibo: 削除 ${labelOf(rec)} ${rec.amt}円`); close(); render(); }
       catch (e) { $("#eerr").textContent = e.message; }
     };
     $("#es").onclick = async () => {
@@ -448,13 +445,12 @@ function edit(rec) {
       $("#es").disabled = true;
       try {
         await mutate(d => { const x = d.tx.find(y => y.id === rec.id); if (!x) throw new Error("この記録が見つかりません"); Object.assign(x, r); }, `kakeibo: 修正 ${labelOf(r)} ${r.amt}円`);
-        close(); render(); toast("保存しました");
+        close(); render();
       } catch (e) { $("#eerr").textContent = e.message; $("#es").disabled = false; }
     };
   };
   draw();
 }
-function toast(t) { document.querySelectorAll(".toast").forEach(x => x.remove()); const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2000); }
 
 // ---- 起動 ----
 function needToken(msg) {
