@@ -69,7 +69,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:var(-
 .tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .tri b{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 /* カレンダー */
-.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:1px solid var(--line);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.cal .d.press{background:var(--line)}
 .cal .h{font-size:11px;color:var(--sub);text-align:center;padding:6px 0 4px}
 .cal .h:nth-child(6){color:var(--in)}
 .cal .h:nth-child(7){color:var(--out)}
@@ -276,7 +277,7 @@ function vInput() {
     if (b.dataset.c != null) f.cat = b.dataset.c;
     const focus = f.step === "memo"; vInput(); if (focus) $("#nmemo").focus();
   };
-  $("#kind").onclick = e => { const b = e.target.closest("[data-k]"); if (!b || b.dataset.k === f.kind) return; keepText(); const nf = blank(b.dataset.k); nf.date = f.date; nf.amt = f.amt; nf.memo = f.memo; nf.step = f.step; st.form = nf; vInput(); };
+  $("#kind").onclick = e => { const b = e.target.closest("[data-k]"); if (!b || b.dataset.k === f.kind) return; keepText(); const nf = blank(b.dataset.k); nf.date = f.date; nf.amt = f.amt; nf.memo = f.memo; nf.step = f.step; nf.from = f.from; st.form = nf; vInput(); };
   async function save() {
     keepText(); const r = toRec(f);
     if (!r.amt) { $("#nerr").textContent = "金額を入れてください"; f.step = "amt"; return vInput(); }
@@ -287,6 +288,10 @@ function vInput() {
       await mutate(d => d.tx.push(r), `kakeibo: ${labelOf(r)} ${r.amt}円`);
       document.activeElement && document.activeElement.blur();
       const nf = blank(f.kind); nf.date = f.date; nf.g = f.g; nf.cat = f.cat; nf.step = "amt"; st.form = nf;
+      if (f.from === "cal") { // カレンダーの長押しから来たときは、保存したらカレンダーのその日に戻る
+        nf.date = today(); goView("cal"); st.day = r.date; st.mo = r.date.slice(0, 7); vCal();
+        toast(`${labelOf(r)} ${yen(r.amt)} を記録しました`); return;
+      }
       vInput(); toast(`${labelOf(r)} ${yen(r.amt)} を記録しました`);
     } catch (e) { $("#nerr").textContent = e.message; if (b) { b.disabled = false; b.textContent = "保存"; } }
   }
@@ -326,12 +331,29 @@ function vCal() {
     <div class="scroll" id="list">${list}</div>`;
   $("#pv").onclick = () => { st.mo = addM(m, -1); st.day = null; vCal(); };
   $("#nx").onclick = () => { st.mo = addM(m, 1); st.day = null; vCal(); };
-  $("#cal").onclick = e => {
+  // 日付を長押しすると、その日の記録を入力画面で始める
+  let lp = null;
+  const cal = $("#cal");
+  cal.onpointerdown = e => {
+    const b = e.target.closest("[data-d]"); if (!b) return;
+    lp = { b, x: e.clientX, y: e.clientY, fired: false };
+    lp.t = setTimeout(() => { if (!lp) return; lp.fired = true; b.classList.add("press"); setTimeout(() => recordOn(b.dataset.d), 120); }, 500);
+  };
+  cal.onpointermove = e => { if (lp && !lp.fired && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; } };
+  cal.onpointerup = cal.onpointercancel = cal.onpointerleave = () => { if (lp && !lp.fired) { clearTimeout(lp.t); lp = null; } };
+  cal.oncontextmenu = e => e.preventDefault();
+  cal.onclick = e => {
+    if (lp && lp.fired) { lp = null; return; }
     const b = e.target.closest("[data-d]"); if (!b) return; st.day = b.dataset.d; vCal();
     const h = document.getElementById("d-" + st.day); if (h) $("#list").scrollTop = h.offsetTop - $("#list").offsetTop; else toast("この日の記録はありません");
   };
   if (st.day) { const h = document.getElementById("d-" + st.day); if (h) $("#list").scrollTop = h.offsetTop - $("#list").offsetTop; }
   document.querySelectorAll(".row[data-id]").forEach(e => e.onclick = () => edit(st.data.tx.find(r => r.id === e.dataset.id)));
+}
+function recordOn(ds) {
+  const nf = blank("out"); nf.date = ds; nf.from = "cal"; nf.step = "amt"; st.form = nf;
+  goView("input");
+  toast(`${Number(ds.slice(5, 7))}月${Number(ds.slice(8))}日の記録`);
 }
 function catSec(name, tn, used, cap, capNote, breakdown) {
   const left = cap != null ? cap - used : null, w = cap ? Math.min(100, used / cap * 100) : 0;
@@ -448,6 +470,7 @@ async function start() {
 const VIEWS = ["input", "cal", "graph", "set"];
 function goView(v, dir) {
   if (v === st.view) return;
+  if (st.view === "input" && st.form && st.form.from) st.form = blank("out"); // 長押しから来て保存せずに離れたら、日付を今日に戻す
   st.view = v; try { sessionStorage.setItem("view", st.view); } catch (x) { } st.day = null; render();
   if (dir) { const m = $("#main"); m.animate([{ transform: `translateX(${dir * 40}px)`, opacity: 0.3 }, { transform: "none", opacity: 1 }], { duration: 180, easing: "ease-out" }); }
 }
