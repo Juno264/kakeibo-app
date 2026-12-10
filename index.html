@@ -199,7 +199,7 @@ function formHTML(f, p) {
     : OUT.concat(extra).map(k => `<button data-g="${k}" class="${k === f.g ? "on" : ""}">${esc(gOf(k).n)}</button>`).join("");
   const sub = f.kind === "out" && g.c.length ? `<div class="chips">${g.c.map(c => `<button data-c="${esc(c)}" class="${c === f.cat ? "on" : ""}">${esc(c)}</button>`).join("")}</div>` : "";
   return `<div class="group">
-    <label class="amt"><i>¥</i><input id="${p}amt" type="text" inputmode="numeric" autocomplete="off" placeholder="金額" value="${esc(f.amt)}"></label>
+    <label class="amt"><i>¥</i><input id="${p}amt" type="text" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" autocomplete="off" placeholder="金額" value="${esc(f.amt)}"></label>
     <div class="cats" id="${p}cats"><span>${f.kind === "in" ? "収入の種類" : "カテゴリー"}</span><div class="chips">${top}</div>${sub}</div>
     <label class="fr"><span>メモ</span><input id="${p}memo" type="text" placeholder="品目やお店" value="${esc(f.memo)}"></label>
     <label class="fr"><span>日付</span><input id="${p}date" type="date" value="${esc(f.date)}"></label>
