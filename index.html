@@ -154,7 +154,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.2"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.3"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
@@ -553,6 +553,12 @@ const vv = window.visualViewport;
 const pin = () => { const y = vv ? vv.offsetTop : 0; document.body.style.transform = y > 0 ? `translateY(${y}px)` : ""; };
 if (vv) { vv.addEventListener("scroll", pin); vv.addEventListener("resize", pin); }
 document.addEventListener("focusin", () => { [0, 60, 320].forEach(t => setTimeout(() => { if (window.scrollY) window.scrollTo(0, 0); pin(); }, t)); });
+// そもそもずらさせない：まだ選ばれていない文字・数字の欄をタップしたときは、iPhone 任せにせず「画面を動かさずに選ぶ」で選ぶ
+document.addEventListener("touchend", e => {
+  const el = e.target.closest && e.target.closest('input[type="text"], input[type="tel"], input[type="password"]');
+  if (!el || el === document.activeElement || el.disabled) return;
+  e.preventDefault(); el.focus({ preventScroll: true }); const n = el.value.length; try { el.setSelectionRange(n, n); } catch (x) { }
+}, { passive: false });
 render(); start();
 }
 </script>
