@@ -16,6 +16,7 @@
 html,body{margin:0;height:100%;touch-action:manipulation}
 *{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.row .m,.row .a{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default} /* カレンダーの一覧の名目と金額は長押しでコピーできる */
 .cal,.amtv{touch-action:pan-y}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%;position:fixed;inset:0;overflow:hidden;display:flex;flex-direction:column}
 button{font:inherit;color:inherit}
@@ -159,7 +160,7 @@ nav button.on svg{animation:pop .25s ease-out}
 <div id="layer"></div>
 <script>
 {
-const APP_VERSION = "2.6"; // 画面を変えたら上げる（設定の一番下に出る）
+const APP_VERSION = "2.7"; // 画面を変えたら上げる（設定の一番下に出る）
 const REPO = "Juno264/automation_private", BRANCH = "main", PATH = "kakeibo/data/kakeibo.json";
 // 予算の設定と計算は、非公開リポジトリの scriptable/kakeibo.js から開くたびに読み込む（ウィジェットと共通・公開側に個人の情報を置かない）
 const LOGIC = "kakeibo/scriptable/kakeibo.js";
